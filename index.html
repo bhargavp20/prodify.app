@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0E0E11">
+<title>Prodify – Professional Productivity Tracker</title>
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  /* --- DESIGN SYSTEM & CSS ARCHITECTURE --- */
+  :root {
+    /* Colors (SaaS Dark Mode) */
+    --bg-base: #0E0E11;
+    --bg-surface: #18181D;
+    --bg-elevated: #24242B;
+    --border-subtle: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.15);
+    
+    --text-primary: #F3F4F6;
+    --text-secondary: #9CA3AF;
+    --text-tertiary: #6B7280;
+    
+    --accent-primary: #6366F1;
+    --accent-hover: #4F46E5;
+    --accent-glow: rgba(99, 102, 241, 0.2);
+    
+    --semantic-success: #10B981;
+    --semantic-warning: #F59E0B;
+    --semantic-danger: #EF4444;
+    
+    /* Typography */
+    --font-ui: 'Inter', system-ui, sans-serif;
+    --font-mono: 'Space Grotesk', monospace;
+    
+    /* Spacing & Radii */
+    --radius-sm: 6px;
+    --radius-md: 12px;
+    --radius-lg: 20px;
+    --spacing-layout: 24px;
+    
+    /* Bottom Nav Height for Mobile */
+    --bottom-nav-height: 64px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  
+  body { 
+    font-family: var(--font-ui); 
+    background: var(--bg-base); 
+    color: var(--text-primary); 
+    min-height: 100vh; 
+    -webkit-font-smoothing: antialiased; 
+    overscroll-behavior-y: none;
+  }
+
+  /* --- TYPOGRAPHY --- */
+  h1, h2, h3, .number-font { font-family: var(--font-mono); }
+  .page-title { font-size: clamp(1.5rem, 4vw, 2rem); font-weight: 700; }
+  .text-muted { color: var(--text-secondary); font-size: 0.875rem; }
+
+  /* --- LAYOUT ARCHITECTURE --- */
+  .app-container {
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* SIDEBAR (Desktop Only) */
+  .sidebar {
+    background: var(--bg-surface);
+    border-right: 1px solid var(--border-subtle);
+    display: flex;
+    flex-direction: column;
+    padding: var(--spacing-layout);
+    gap: 2rem;
+    overflow-y: auto;
+  }
+
+  .nav-group { display: flex; flex-direction: column; gap: 0.5rem; }
+  .nav-label { font-size: 0.75rem; text-transform: uppercase; color: var(--text-tertiary); font-weight: 600; letter-spacing: 0.05em; margin-bottom: 0.5rem; }
+  
+  .nav-btn {
+    display: flex; align-items: center; gap: 0.75rem;
+    padding: 0.75rem 1rem; border-radius: var(--radius-md);
+    color: var(--text-secondary); background: transparent; border: none;
+    font-family: var(--font-ui); font-size: 0.875rem; font-weight: 500;
+    cursor: pointer; text-align: left; transition: all 0.2s;
+  }
+  .nav-btn:hover { background: var(--bg-elevated); color: var(--text-primary); }
+  .nav-btn[aria-current="page"] { background: var(--accent-glow); color: var(--accent-primary); border-left: 3px solid var(--accent-primary); border-radius: 0 var(--radius-md) var(--radius-md) 0;}
+
+  /* MAIN CONTENT AREA */
+  .main-content {
+    padding: var(--spacing-layout);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--bg-elevated) transparent;
+  }
+
+  .page-view { display: none; animation: fadeIn 0.3s ease; max-width: 1200px; margin: 0 auto; }
+  .page-view.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* --- COMPONENTS --- */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+    padding: 0.75rem 1.25rem; border-radius: var(--radius-md);
+    font-family: var(--font-ui); font-weight: 500; font-size: 0.875rem;
+    cursor: pointer; transition: all 0.2s; border: 1px solid transparent;
+  }
+  .btn:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+  .btn:active { transform: scale(0.98); }
+  .btn-primary { background: var(--accent-primary); color: white; box-shadow: 0 4px 14px var(--accent-glow); }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-outline { background: transparent; border-color: var(--border-strong); color: var(--text-primary); }
+  .btn-outline:hover { background: var(--bg-elevated); }
+
+  /* CARDS & GRIDS */
+  .card {
+    background: var(--bg-surface); border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg); padding: 1.5rem;
+  }
+  .grid-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+  
+  /* STAT CARD */
+  .stat-card { display: flex; flex-direction: column; gap: 0.5rem; }
+  .stat-val { font-size: 2rem; font-family: var(--font-mono); font-weight: 700; }
+
+  /* TASK ITEM */
+  .task-item {
+    display: flex; align-items: center; gap: 1rem;
+    padding: 1rem; border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md); background: var(--bg-surface);
+    margin-bottom: 0.5rem; cursor: pointer; transition: all 0.2s;
+  }
+  .task-item:hover { border-color: var(--accent-primary); transform: translateX(4px); }
+  .task-checkbox {
+    width: 24px; height: 24px; border-radius: 50%;
+    border: 2px solid var(--border-strong);
+    display: grid; place-items: center; transition: all 0.2s;
+  }
+  .task-item.completed .task-checkbox { background: var(--semantic-success); border-color: var(--semantic-success); }
+  .task-item.completed .task-title { text-decoration: line-through; color: var(--text-secondary); }
+
+  /* BOTTOM NAVIGATION (Mobile Only) */
+  .bottom-nav {
+    display: none; position: fixed; bottom: 0; left: 0; right: 0;
+    height: var(--bottom-nav-height); background: rgba(24, 24, 29, 0.9);
+    backdrop-filter: blur(10px); border-top: 1px solid var(--border-subtle);
+    z-index: 1000; justify-content: space-around; align-items: center;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .bottom-nav-btn {
+    background: none; border: none; color: var(--text-secondary);
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    font-size: 0.7rem; padding: 0.5rem;
+  }
+  .bottom-nav-btn[aria-current="page"] { color: var(--accent-primary); }
+  
+  /* FAB */
+  .fab {
+    position: fixed; bottom: calc(var(--bottom-nav-height) + 16px); right: 16px;
+    width: 56px; height: 56px; border-radius: 50%; background: var(--accent-primary);
+    color: white; font-size: 24px; border: none; box-shadow: 0 4px 14px var(--accent-glow);
+    display: none; place-items: center; z-index: 1001;
+  }
+
+  /* --- RESPONSIVE MEDIA QUERIES --- */
+  @media (max-width: 768px) {
+    .app-container { grid-template-columns: 1fr; }
+    .sidebar { display: none; } /* Hide Sidebar */
+    .bottom-nav { display: flex; } /* Show Bottom Nav */
+    .fab { display: grid; } /* Show FAB */
+    .main-content { padding: 1rem; padding-bottom: calc(var(--bottom-nav-height) + 80px); }
+    .page-title { font-size: 1.5rem; }
+    .header-actions { display: none; } /* Move 'Add Task' to FAB */
+  }
+
+  /* MODAL */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.8);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 2000; opacity: 0; pointer-events: none; transition: opacity 0.2s;
+    padding: 1rem;
+  }
+  .modal-overlay.active { opacity: 1; pointer-events: all; }
+  .modal-content {
+    background: var(--bg-surface); border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg); width: 100%; max-width: 500px;
+    padding: 2rem; transform: scale(0.95); transition: transform 0.2s;
+  }
+  .modal-overlay.active .modal-content { transform: scale(1); }
+  
+  .form-group { margin-bottom: 1rem; }
+  .form-control {
+    width: 100%; padding: 0.75rem 1rem; border-radius: var(--radius-sm);
+    background: var(--bg-elevated); border: 1px solid var(--border-strong);
+    color: var(--text-primary); font-family: var(--font-ui);
+  }
+  .form-control:focus { outline: 2px solid var(--accent-primary); border-color: transparent; }
+
+</style>
+</head>
+<body>
+
+<div class="app-container">
+  
+  <aside class="sidebar">
+    <div>
+      <h2 style="color:var(--text-primary); display:flex; align-items:center; gap:8px;">⚡ Prodify</h2>
+    </div>
+    <nav class="nav-group">
+      <span class="nav-label">Workspace</span>
+      <button class="nav-btn" data-target="dashboard" aria-current="page">🏠 Dashboard</button>
+      <button class="nav-btn" data-target="tasks">✅ Tasks</button>
+      <button class="nav-btn" data-target="focus">🎯 Focus</button>
+    </nav>
+    <nav class="nav-group">
+      <span class="nav-label">Insights</span>
+      <button class="nav-btn" data-target="analytics">📊 Analytics</button>
+    </nav>
+    
+    <div style="margin-top:auto; padding-top:1rem; border-top:1px solid var(--border-subtle);">
+      <div class="text-muted">Level <span id="sidebar-level" class="number-font">1</span></div>
+      <div style="height:4px; background:var(--bg-elevated); border-radius:2px; margin-top:8px;">
+        <div id="sidebar-xp-bar" style="height:100%; width:0%; background:var(--accent-primary); border-radius:2px; transition: width 0.3s;"></div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    
+    <section id="dashboard" class="page-view active">
+      <header style="display:flex; justify-content:space-between; align-items:center; margin-bottom:2rem;">
+        <div>
+          <p class="text-muted" id="date-display">Today</p>
+          <h1 class="page-title">Ready to crush it?</h1>
+        </div>
+        <div class="header-actions">
+          <button class="btn btn-primary" id="btn-add-desktop">＋ New Task</button>
+        </div>
+      </header>
+
+      <div class="grid-stats">
+        <div class="card stat-card">
+          <span class="text-muted">Today's Progress</span>
+          <span class="stat-val" style="color:var(--accent-primary)" id="dash-progress">0%</span>
+        </div>
+        <div class="card stat-card">
+          <span class="text-muted">Current Streak</span>
+          <span class="stat-val" style="color:var(--semantic-warning)" id="dash-streak">0 🔥</span>
+        </div>
+        <div class="card stat-card">
+          <span class="text-muted">Total XP</span>
+          <span class="stat-val" style="color:var(--semantic-success)" id="dash-xp">0</span>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem;">
+        <div class="card">
+          <h3 style="margin-bottom:1rem;">📌 Today's Priority</h3>
+          <div id="dashboard-tasks-container">
+            </div>
+        </div>
+        <div class="card">
+          <h3 style="margin-bottom:1rem;">📈 Weekly Output</h3>
+          <div style="height: 250px;">
+            <canvas id="weeklyChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tasks" class="page-view">
+      <header style="margin-bottom:2rem;">
+        <h1 class="page-title">All Tasks</h1>
+      </header>
+      <div id="all-tasks-container"></div>
+    </section>
+
+    <section id="focus" class="page-view">
+       <header style="margin-bottom:2rem;">
+        <h1 class="page-title">Focus Mode</h1>
+      </header>
+      <div class="card" style="text-align:center; padding: 4rem 2rem;">
+         <h2 class="number-font" style="font-size: 4rem; margin-bottom: 1rem;" id="timer-display">25:00</h2>
+         <button class="btn btn-primary" id="btn-timer-toggle">Start Session</button>
+      </div>
+    </section>
+    
+    <section id="analytics" class="page-view">
+       <header style="margin-bottom:2rem;">
+        <h1 class="page-title">Analytics Engine</h1>
+      </header>
+      <div class="card">
+        <h3 style="margin-bottom:1rem;">Category Distribution</h3>
+         <div style="height: 300px;">
+            <canvas id="catChart"></canvas>
+          </div>
+      </div>
+    </section>
+
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="bottom-nav-btn" data-target="dashboard" aria-current="page">🏠<span>Home</span></button>
+    <button class="bottom-nav-btn" data-target="tasks">✅<span>Tasks</span></button>
+    <button class="bottom-nav-btn" data-target="focus">🎯<span>Focus</span></button>
+    <button class="bottom-nav-btn" data-target="analytics">📊<span>Stats</span></button>
+  </nav>
+
+  <button class="fab" id="btn-add-mobile" aria-label="Add Task">＋</button>
+
+</div>
+
+<div class="modal-overlay" id="task-modal" role="dialog" aria-modal="true">
+  <div class="modal-content">
+    <h2 style="margin-bottom: 1.5rem;">Create Task</h2>
+    <form id="task-form">
+      <div class="form-group">
+        <label for="task-title" class="text-muted">What needs to be done?</label>
+        <input type="text" id="task-title" class="form-control" required placeholder="e.g. Finish quarterly report">
+      </div>
+      <div class="form-group" style="display:flex; gap:1rem;">
+        <div style="flex:1">
+           <label for="task-cat" class="text-muted">Category</label>
+           <select id="task-cat" class="form-control">
+             <option value="Work">Work</option>
+             <option value="Personal">Personal</option>
+             <option value="Learning">Learning</option>
+           </select>
+        </div>
+        <div style="flex:1">
+           <label for="task-date" class="text-muted">Date</label>
+           <input type="date" id="task-date" class="form-control" required>
+        </div>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:0.5rem; margin-top:2rem;">
+        <button type="button" class="btn btn-outline" id="btn-modal-cancel">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Task</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+/**
+ * PRODIFY CORE LOGIC (Refactored for Architecture & Performance)
+ * Pattern: IIFE to avoid global scope pollution, Event Delegation.
+ */
+(function App() {
+  // --- STATE ---
+  let state = {
+    tasks: [],
+    xp: 0,
+    timerRunning: false,
+    timeLeft: 25 * 60,
+    timerInterval: null
+  };
+
+  // --- DOM ELEMENTS ---
+  const views = document.querySelectorAll('.page-view');
+  const navBtns = document.querySelectorAll('.nav-btn, .bottom-nav-btn');
+  const modal = document.getElementById('task-modal');
+  const form = document.getElementById('task-form');
+  const taskTitle = document.getElementById('task-title');
+  const taskDate = document.getElementById('task-date');
+  const taskCat = document.getElementById('task-cat');
+
+  // --- INITIALIZATION ---
+  function init() {
+    registerServiceWorker();
+    loadState();
+    setupEventListeners();
+    document.getElementById('date-display').textContent = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+    taskDate.value = new Date().toISOString().split('T')[0];
+    renderAll();
+  }
+
+  function registerServiceWorker() {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(err => console.log('SW Reg Failed:', err));
+    }
+  }
+
+  // --- EVENT LISTENERS (Event Delegation pattern) ---
+  function setupEventListeners() {
+    // Navigation
+    navBtns.forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const target = e.currentTarget.dataset.target;
+        switchView(target);
+      });
+    });
+
+    // Modals
+    document.getElementById('btn-add-desktop').addEventListener('click', openModal);
+    document.getElementById('btn-add-mobile').addEventListener('click', openModal);
+    document.getElementById('btn-modal-cancel').addEventListener('click', closeModal);
+    
+    // Form Submission
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      addTask({
+        id: Date.now().toString(),
+        title: taskTitle.value,
+        cat: taskCat.value,
+        date: taskDate.value,
+        completed: false
+      });
+      closeModal();
+    });
+
+    // Task Completion (Delegation)
+    document.addEventListener('click', (e) => {
+      const taskItem = e.target.closest('.task-item');
+      if (taskItem && !e.target.closest('.del-btn')) {
+        toggleTask(taskItem.dataset.id);
+      }
+    });
+
+    // Pomodoro
+    document.getElementById('btn-timer-toggle').addEventListener('click', toggleTimer);
+  }
+
+  // --- ROUTING ---
+  function switchView(targetId) {
+    views.forEach(v => v.classList.remove('active'));
+    document.getElementById(targetId).classList.add('active');
+    
+    navBtns.forEach(btn => {
+      if(btn.dataset.target === targetId) btn.setAttribute('aria-current', 'page');
+      else btn.removeAttribute('aria-current');
+    });
+    
+    // Lazy render charts if navigating to them
+    if(targetId === 'analytics') renderAnalyticsChart();
+  }
+
+  // --- LOGIC FUNCTIONS ---
+  function addTask(task) {
+    state.tasks.push(task);
+    saveState();
+    renderAll();
+  }
+
+  function toggleTask(id) {
+    const task = state.tasks.find(t => t.id === id);
+    if(task) {
+      task.completed = !task.completed;
+      if(task.completed) state.xp += 15; // Gamification
+      saveState();
+      renderAll();
+    }
+  }
+
+  // --- RENDERERS ---
+  function renderAll() {
+    updateSidebarXP();
+    renderDashboard();
+    renderTasks();
+  }
+
+  function renderTasks() {
+    const container = document.getElementById('all-tasks-container');
+    container.innerHTML = state.tasks.map(t => createTaskHTML(t)).join('') || '<p class="text-muted">No tasks yet.</p>';
+  }
+
+  function renderDashboard() {
+    const todayStr = new Date().toISOString().split('T')[0];
+    const todayTasks = state.tasks.filter(t => t.date === todayStr);
+    const completed = todayTasks.filter(t => t.completed).length;
+    
+    const progress = todayTasks.length ? Math.round((completed / todayTasks.length) * 100) : 0;
+    
+    document.getElementById('dash-progress').textContent = `${progress}%`;
+    document.getElementById('dash-xp').textContent = state.xp;
+    
+    const dashContainer = document.getElementById('dashboard-tasks-container');
+    dashContainer.innerHTML = todayTasks.map(t => createTaskHTML(t)).join('') || '<p class="text-muted">Clear for today.</p>';
+    
+    renderWeeklyChart();
+  }
+
+  function createTaskHTML(task) {
+    return `
+      <div class="task-item ${task.completed ? 'completed' : ''}" data-id="${task.id}" tabindex="0" role="button">
+        <div class="task-checkbox">${task.completed ? '<span style="color:white; font-size:12px;">✓</span>' : ''}</div>
+        <div style="flex:1;">
+          <div class="task-title" style="font-weight:500;">${task.title}</div>
+          <div class="text-muted" style="font-size:0.75rem;">${task.cat} • ${task.date}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  function updateSidebarXP() {
+    const level = Math.floor(state.xp / 100) + 1;
+    const currentLevelXp = state.xp % 100;
+    document.getElementById('sidebar-level').textContent = level;
+    document.getElementById('sidebar-xp-bar').style.width = `${currentLevelXp}%`;
+  }
+
+  // --- MODAL UTILS ---
+  function openModal() { modal.classList.add('active'); taskTitle.focus(); }
+  function closeModal() { modal.classList.remove('active'); form.reset(); taskDate.value = new Date().toISOString().split('T')[0];}
+
+  // --- DATA PERSISTENCE ---
+  function saveState() { localStorage.setItem('prodifyState', JSON.stringify(state)); }
+  function loadState() {
+    const saved = localStorage.getItem('prodifyState');
+    if(saved) state = { ...state, ...JSON.parse(saved) };
+  }
+
+  // --- TIMER ---
+  function toggleTimer() {
+    const btn = document.getElementById('btn-timer-toggle');
+    if(state.timerRunning) {
+      clearInterval(state.timerInterval);
+      state.timerRunning = false;
+      btn.textContent = 'Resume Session';
+    } else {
+      state.timerRunning = true;
+      btn.textContent = 'Pause Session';
+      state.timerInterval = setInterval(() => {
+        state.timeLeft--;
+        const m = Math.floor(state.timeLeft / 60);
+        const s = state.timeLeft % 60;
+        document.getElementById('timer-display').textContent = `${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
+        if(state.timeLeft <= 0) {
+           clearInterval(state.timerInterval);
+           state.timerRunning = false;
+           state.timeLeft = 25 * 60;
+           btn.textContent = 'Start Session';
+           alert('Session complete! Take a break.');
+        }
+      }, 1000);
+    }
+  }
+
+  // --- CHARTS (Mocked data implementation for demo) ---
+  let wChart, cChart;
+  function renderWeeklyChart() {
+    const ctx = document.getElementById('weeklyChart').getContext('2d');
+    if(wChart) wChart.destroy();
+    wChart = new Chart(ctx, {
+      type: 'bar',
+      data: { labels: ['M','T','W','T','F','S','S'], datasets: [{ label: 'Tasks', data: [2,4,3,5,2,0,1], backgroundColor: '#6366F1', borderRadius: 4 }] },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { display: false }, x: { grid: { display: false } } } }
+    });
+  }
+  function renderAnalyticsChart() {
+    const ctx = document.getElementById('catChart').getContext('2d');
+    if(cChart) cChart.destroy();
+    cChart = new Chart(ctx, {
+      type: 'doughnut',
+      data: { labels: ['Work', 'Personal', 'Learning'], datasets: [{ data: [10, 5, 8], backgroundColor: ['#6366F1', '#10B981', '#F59E0B'], borderWidth: 0 }] },
+      options: { responsive: true, maintainAspectRatio: false, cutout: '75%', plugins: { legend: { position: 'bottom', labels: { color: '#9CA3AF' } } } }
+    });
+  }
+
+  // Boot
+  init();
+})();
+</script>
+</body>
+</html>
